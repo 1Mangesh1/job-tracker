@@ -1,0 +1,301 @@
+// ─── Config ───
+const STORAGE_KEY = 'job_tracker_api_url';
+const LOCAL_KEY   = 'job_tracker_local';
+
+let API_URL = localStorage.getItem(STORAGE_KEY) || '';
+let entries = [];
+let editingId = null;
+
+// ─── Init ───
+document.addEventListener('DOMContentLoaded', () => {
+  // Set today as default date
+  document.getElementById('f-date').valueAsDate = new Date();
+
+  // Check config
+  if (!API_URL) {
+    document.getElementById('configBanner').classList.add('show');
+  }
+
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      if (btn.dataset.tab === 'view') loadEntries();
+    });
+  });
+
+  // Search & filter
+  document.getElementById('searchInput').addEventListener('input', renderCards);
+  document.getElementById('filterStatus').addEventListener('change', renderCards);
+
+  // Close modal on overlay click
+  document.getElementById('editModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  // Load local cache
+  const cached = localStorage.getItem(LOCAL_KEY);
+  if (cached) {
+    entries = JSON.parse(cached);
+    updateStats();
+  }
+});
+
+function saveApiUrl() {
+  const url = document.getElementById('apiUrlInput').value.trim();
+  if (!url) return;
+  API_URL = url;
+  localStorage.setItem(STORAGE_KEY, url);
+  document.getElementById('configBanner').classList.remove('show');
+  toast('Connected!');
+  loadEntries();
+}
+
+// ─── API helpers ───
+// Google Apps Script redirects all requests (302).
+// Using text/plain avoids CORS preflight (OPTIONS) which Apps Script can't handle.
+async function apiGet(params = {}) {
+  const qs = new URLSearchParams(params).toString();
+  const url = API_URL + (qs ? '?' + qs : '');
+  const res = await fetch(url, { redirect: 'follow' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch { throw new Error('Non-JSON response: ' + text.slice(0, 100)); }
+}
+
+async function apiPost(payload) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch { throw new Error('Non-JSON response: ' + text.slice(0, 100)); }
+}
+
+// ─── Add Entry ───
+async function addEntry() {
+  const company = document.getElementById('f-company').value.trim();
+  const role    = document.getElementById('f-role').value.trim();
+  if (!company || !role) { toast('Company & Role required'); return; }
+
+  const payload = {
+    action: 'add',
+    company,
+    role,
+    job_url:      document.getElementById('f-url').value.trim(),
+    platform:     document.getElementById('f-platform').value,
+    status:       document.getElementById('f-status').value,
+    date_applied: document.getElementById('f-date').value,
+    ctc_range:    document.getElementById('f-ctc').value.trim(),
+    notes:        document.getElementById('f-notes').value.trim(),
+  };
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+
+  // Save locally first (offline-friendly)
+  const localEntry = {
+    id: 'local-' + Date.now(),
+    ...payload,
+    last_updated: new Date().toISOString(),
+  };
+  entries.unshift(localEntry);
+  cacheLocal();
+  updateStats();
+
+  if (API_URL) {
+    try {
+      const res = await apiPost(payload);
+      if (res.success) {
+        localEntry.id = res.id;
+        cacheLocal();
+      }
+    } catch (e) {
+      console.warn('API save failed, kept locally:', e);
+      toast('Saved locally (Sheet sync failed)');
+    }
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Log Application';
+  clearForm();
+  toast('Logged: ' + company);
+}
+
+// ─── Load Entries ───
+async function loadEntries() {
+  const list = document.getElementById('cardList');
+  if (!API_URL) {
+    renderCards();
+    return;
+  }
+
+  list.innerHTML = '<div class="loading"><div class="spinner"></div>Fetching...</div>';
+
+  try {
+    const res = await apiGet();
+    if (res.success) {
+      entries = res.data.reverse(); // newest first
+      cacheLocal();
+      updateStats();
+    } else {
+      toast('Sheet returned error');
+    }
+  } catch (e) {
+    console.warn('Fetch failed, using local cache:', e);
+    if (entries.length) {
+      toast('Offline — showing cached data');
+    } else {
+      toast('Cannot reach Sheet');
+    }
+  }
+  renderCards();
+}
+
+// ─── Render ───
+function renderCards() {
+  const list   = document.getElementById('cardList');
+  const query  = (document.getElementById('searchInput').value || '').toLowerCase();
+  const status = document.getElementById('filterStatus').value;
+
+  let filtered = entries;
+  if (status !== 'all') filtered = filtered.filter(e => e.status === status);
+  if (query) filtered = filtered.filter(e =>
+    (e.company || '').toLowerCase().includes(query) ||
+    (e.role || '').toLowerCase().includes(query)
+  );
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty"><span>&#128204;</span>No applications found</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(e => `
+    <div class="card" onclick="openEdit('${e.id}')">
+      <div class="card-top">
+        <span class="card-company">${esc(e.company)}</span>
+        <span class="badge badge-${(e.status || 'applied').toLowerCase()}">${esc(e.status || 'Applied')}</span>
+      </div>
+      <div class="card-role">${esc(e.role)}${e.ctc_range ? ' · ' + esc(e.ctc_range) : ''}</div>
+      <div class="card-meta">
+        ${e.platform ? '<span>' + esc(e.platform) + '</span>' : ''}
+        <span>${formatDate(e.date_applied)}</span>
+        ${e.job_url ? '<span><a href="' + esc(e.job_url) + '" target="_blank" onclick="event.stopPropagation()" style="color:var(--accent);">Link ↗</a></span>' : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ─── Edit Modal ───
+function openEdit(id) {
+  const entry = entries.find(e => e.id === id);
+  if (!entry) return;
+  editingId = id;
+  document.getElementById('m-company').value = entry.company || '';
+  document.getElementById('m-status').value  = entry.status || 'Applied';
+  document.getElementById('m-ctc').value     = entry.ctc_range || '';
+  document.getElementById('m-notes').value   = entry.notes || '';
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('editModal').classList.remove('open');
+  editingId = null;
+}
+
+async function saveUpdate() {
+  if (!editingId) return;
+  const payload = {
+    action: 'update',
+    id: editingId,
+    status:    document.getElementById('m-status').value,
+    ctc_range: document.getElementById('m-ctc').value.trim(),
+    notes:     document.getElementById('m-notes').value.trim(),
+  };
+
+  // Update local
+  const idx = entries.findIndex(e => e.id === editingId);
+  if (idx > -1) {
+    entries[idx].status    = payload.status;
+    entries[idx].ctc_range = payload.ctc_range;
+    entries[idx].notes     = payload.notes;
+    entries[idx].last_updated = new Date().toISOString();
+    cacheLocal();
+    updateStats();
+    renderCards();
+  }
+
+  if (API_URL) {
+    try { await apiPost(payload); } catch (e) { console.warn('Update failed:', e); }
+  }
+
+  closeModal();
+  toast('Updated!');
+}
+
+async function deleteEntry() {
+  if (!editingId) return;
+  if (!confirm('Delete this entry?')) return;
+
+  entries = entries.filter(e => e.id !== editingId);
+  cacheLocal();
+  updateStats();
+  renderCards();
+
+  if (API_URL) {
+    try { await apiPost({ action: 'delete', id: editingId }); } catch (e) { console.warn(e); }
+  }
+
+  closeModal();
+  toast('Deleted');
+}
+
+// ─── Helpers ───
+function clearForm() {
+  ['f-company','f-role','f-url','f-ctc','f-notes'].forEach(id =>
+    document.getElementById(id).value = '');
+  document.getElementById('f-platform').selectedIndex = 0;
+  document.getElementById('f-status').selectedIndex   = 0;
+  document.getElementById('f-date').valueAsDate = new Date();
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent  = entries.length;
+  document.getElementById('stat-active').textContent = entries.filter(e =>
+    !['Rejected','Ghosted','Withdrawn'].includes(e.status)).length;
+  document.getElementById('stat-offers').textContent = entries.filter(e => e.status === 'Offer').length;
+}
+
+function cacheLocal() {
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(entries));
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+function formatDate(d) {
+  if (!d) return '';
+  try {
+    const date = new Date(d);
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  } catch { return d; }
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}

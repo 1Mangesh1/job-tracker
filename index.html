@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='28' font-size='28'>📋</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1><span>_</span>job<span>.</span>tracker</h1>
+    <div class="stats">
+      <span>total <b id="stat-total">-</b></span>
+      <span>active <b id="stat-active">-</b></span>
+      <span>offers <b id="stat-offers">-</b></span>
+    </div>
+  </header>
+
+  <!-- Config banner -->
+  <div class="config-banner" id="configBanner">
+    Paste your Google Apps Script deployment URL to connect:
+    <input type="text" id="apiUrlInput" placeholder="https://script.google.com/macros/s/AKfyc.../exec">
+    <button onclick="saveApiUrl()">Connect</button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="track">+ Log</button>
+    <button class="tab-btn" data-tab="view">View All</button>
+  </div>
+
+  <!-- Tab: Add Application -->
+  <div class="tab-content active" id="tab-track">
+    <div class="form-grid">
+      <div>
+        <label>Company *</label>
+        <input type="text" id="f-company" placeholder="e.g. Razorpay">
+      </div>
+      <div>
+        <label>Role *</label>
+        <input type="text" id="f-role" placeholder="e.g. SDE-1 Backend">
+      </div>
+      <div class="full">
+        <label>Job URL</label>
+        <input type="url" id="f-url" placeholder="https://...">
+      </div>
+      <div>
+        <label>Platform</label>
+        <select id="f-platform">
+          <option value="">Select...</option>
+          <option>LinkedIn</option>
+          <option>Naukri</option>
+          <option>Indeed</option>
+          <option>Instahyre</option>
+          <option>Wellfound</option>
+          <option>Company Site</option>
+          <option>Referral</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="f-status">
+          <option value="Applied">Applied</option>
+          <option value="OA">OA / Assessment</option>
+          <option value="Interview">Interview</option>
+          <option value="Offer">Offer</option>
+          <option value="Rejected">Rejected</option>
+          <option value="Ghosted">Ghosted</option>
+          <option value="Withdrawn">Withdrawn</option>
+        </select>
+      </div>
+      <div>
+        <label>Date Applied</label>
+        <input type="date" id="f-date">
+      </div>
+      <div>
+        <label>CTC Range</label>
+        <input type="text" id="f-ctc" placeholder="e.g. 8-12 LPA">
+      </div>
+      <div class="full">
+        <label>Notes</label>
+        <textarea id="f-notes" placeholder="Referral from X, tech stack match, etc."></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn" id="submitBtn" onclick="addEntry()">Log Application</button>
+      <button class="btn btn-ghost" onclick="clearForm()">Clear</button>
+    </div>
+  </div>
+
+  <!-- Tab: View All -->
+  <div class="tab-content" id="tab-view">
+    <div class="toolbar">
+      <input type="text" id="searchInput" placeholder="Search company or role...">
+      <select id="filterStatus">
+        <option value="all">All Status</option>
+        <option value="Applied">Applied</option>
+        <option value="OA">OA</option>
+        <option value="Interview">Interview</option>
+        <option value="Offer">Offer</option>
+        <option value="Rejected">Rejected</option>
+        <option value="Ghosted">Ghosted</option>
+        <option value="Withdrawn">Withdrawn</option>
+      </select>
+    </div>
+    <div class="cards" id="cardList"></div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3>Quick Update</h3>
+    <div class="form-grid">
+      <div class="full">
+        <label>Company</label>
+        <input type="text" id="m-company" disabled>
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="m-status">
+          <option value="Applied">Applied</option>
+          <option value="OA">OA / Assessment</option>
+          <option value="Interview">Interview</option>
+          <option value="Offer">Offer</option>
+          <option value="Rejected">Rejected</option>
+          <option value="Ghosted">Ghosted</option>
+          <option value="Withdrawn">Withdrawn</option>
+        </select>
+      </div>
+      <div>
+        <label>CTC Range</label>
+        <input type="text" id="m-ctc">
+      </div>
+      <div class="full">
+        <label>Notes</label>
+        <textarea id="m-notes"></textarea>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-danger" onclick="deleteEntry()">Delete</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn" onclick="saveUpdate()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
