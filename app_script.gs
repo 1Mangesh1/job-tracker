@@ -83,7 +83,9 @@ function doPost(e) {
       payload.status || 'Applied',
       payload.ctc_range || '',
       payload.notes || '',
-      now
+      now,
+      payload.followed_up || false,
+      payload.followed_up_date || ''
     ]);
     return ContentService
       .createTextOutput(JSON.stringify({ success: true, id: id }))
@@ -98,6 +100,8 @@ function doPost(e) {
         if (payload.status) sheet.getRange(i + 1, 7).setValue(payload.status);
         if (payload.notes) sheet.getRange(i + 1, 9).setValue(payload.notes);
         if (payload.ctc_range) sheet.getRange(i + 1, 8).setValue(payload.ctc_range);
+        if (payload.followed_up !== undefined) sheet.getRange(i + 1, 11).setValue(payload.followed_up);
+        if (payload.followed_up_date !== undefined) sheet.getRange(i + 1, 12).setValue(payload.followed_up_date);
         // Always update last_updated
         sheet.getRange(i + 1, 10).setValue(new Date().toISOString());
         return ContentService
