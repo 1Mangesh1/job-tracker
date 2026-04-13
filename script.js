@@ -190,6 +190,7 @@ function renderCards() {
         ${e.platform ? '<span>' + esc(e.platform) + '</span>' : ''}
         <span>${formatDate(e.date_applied)}</span>
         ${e.job_url ? '<span><a href="' + esc(e.job_url) + '" target="_blank" onclick="event.stopPropagation()" style="color:var(--accent);">Link ↗</a></span>' : ''}
+        ${e.followed_up ? '<span style="color:var(--green);">Followed up ' + formatDate(e.followed_up_date) + '</span>' : ''}
       </div>
     </div>
   `).join('');
@@ -204,12 +205,41 @@ function openEdit(id) {
   document.getElementById('m-status').value  = entry.status || 'Applied';
   document.getElementById('m-ctc').value     = entry.ctc_range || '';
   document.getElementById('m-notes').value   = entry.notes || '';
+  
+  const followBtn = document.getElementById('m-followup');
+  const followDate = document.getElementById('m-followup-date');
+  if (entry.followed_up) {
+    followBtn.classList.add('active');
+    followBtn.setAttribute('aria-pressed', 'true');
+    followBtn.querySelector('.followup-label').textContent = 'Followed up';
+    followDate.textContent = entry.followed_up_date ? formatDate(entry.followed_up_date) : '';
+  } else {
+    followBtn.classList.remove('active');
+    followBtn.setAttribute('aria-pressed', 'false');
+    followBtn.querySelector('.followup-label').textContent = 'Not yet';
+    followDate.textContent = '';
+  }
+  
   document.getElementById('editModal').classList.add('open');
 }
 
 function closeModal() {
   document.getElementById('editModal').classList.remove('open');
   editingId = null;
+}
+
+function toggleFollowup() {
+  const btn = document.getElementById('m-followup');
+  const dateEl = document.getElementById('m-followup-date');
+  const isActive = btn.classList.toggle('active');
+  btn.setAttribute('aria-pressed', isActive);
+  if (isActive) {
+    btn.querySelector('.followup-label').textContent = 'Followed up';
+    dateEl.textContent = formatDate(new Date().toISOString());
+  } else {
+    btn.querySelector('.followup-label').textContent = 'Not yet';
+    dateEl.textContent = '';
+  }
 }
 
 async function saveUpdate() {
@@ -220,6 +250,9 @@ async function saveUpdate() {
     status:    document.getElementById('m-status').value,
     ctc_range: document.getElementById('m-ctc').value.trim(),
     notes:     document.getElementById('m-notes').value.trim(),
+    followed_up: document.getElementById('m-followup').classList.contains('active'),
+    followed_up_date: document.getElementById('m-followup').classList.contains('active')
+      ? new Date().toISOString().split('T')[0] : '',
   };
 
   // Update local
@@ -228,6 +261,8 @@ async function saveUpdate() {
     entries[idx].status    = payload.status;
     entries[idx].ctc_range = payload.ctc_range;
     entries[idx].notes     = payload.notes;
+    entries[idx].followed_up = payload.followed_up;
+    entries[idx].followed_up_date = payload.followed_up_date;
     entries[idx].last_updated = new Date().toISOString();
     cacheLocal();
     updateStats();
