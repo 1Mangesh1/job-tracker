@@ -352,6 +352,49 @@ select { cursor: pointer; appearance: none; }
   margin-right: auto;
 }
 
+/* ── Follow-up Toggle ── */
+.followup-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.followup-toggle.active {
+  background: var(--green);
+  color: var(--bg);
+  border-color: var(--green);
+}
+
+.followup-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: background 0.2s;
+}
+
+.followup-toggle.active .followup-dot {
+  background: var(--bg);
+}
+
+.followup-date {
+  display: inline-block;
+  margin-left: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
 /* ── Toast ── */
 .toast {
   position: fixed;

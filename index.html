@@ -144,6 +144,14 @@
         <label>Notes</label>
         <textarea id="m-notes"></textarea>
       </div>
+      <div class="full">
+        <label>Follow-up</label>
+        <button type="button" class="followup-toggle" id="m-followup" onclick="toggleFollowup()">
+          <span class="followup-dot"></span>
+          <span class="followup-label">Not yet</span>
+        </button>
+        <span class="followup-date" id="m-followup-date"></span>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn-danger" onclick="deleteEntry()">Delete</button>
