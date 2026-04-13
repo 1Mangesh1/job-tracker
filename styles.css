@@ -297,6 +297,16 @@ select { cursor: pointer; appearance: none; }
 .badge-rejected  { background: var(--red);    color: var(--bg); }
 .badge-ghosted   { background: var(--border); color: var(--text-dim); }
 .badge-withdrawn { background: var(--pink);   color: var(--bg); }
+.badge-followup  {
+  background: var(--orange);
+  color: var(--bg);
+  animation: pulse-badge 2s ease-in-out infinite;
+}
+
+@keyframes pulse-badge {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
 
 /* ── Edit Modal ── */
 .modal-overlay {

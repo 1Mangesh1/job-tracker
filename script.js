@@ -168,7 +168,11 @@ function renderCards() {
   const status = document.getElementById('filterStatus').value;
 
   let filtered = entries;
-  if (status !== 'all') filtered = filtered.filter(e => e.status === status);
+  if (status === 'needs-followup') {
+    filtered = filtered.filter(e => needsFollowup(e));
+  } else if (status !== 'all') {
+    filtered = filtered.filter(e => e.status === status);
+  }
   if (query) filtered = filtered.filter(e =>
     (e.company || '').toLowerCase().includes(query) ||
     (e.role || '').toLowerCase().includes(query)
@@ -184,6 +188,7 @@ function renderCards() {
       <div class="card-top">
         <span class="card-company">${esc(e.company)}</span>
         <span class="badge badge-${(e.status || 'applied').toLowerCase()}">${esc(e.status || 'Applied')}</span>
+        ${needsFollowup(e) ? '<span class="badge badge-followup">Follow up</span>' : ''}
       </div>
       <div class="card-role">${esc(e.role)}${e.ctc_range ? ' · ' + esc(e.ctc_range) : ''}</div>
       <div class="card-meta">
@@ -326,6 +331,16 @@ function formatDate(d) {
     const date = new Date(d);
     return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   } catch { return d; }
+}
+
+function needsFollowup(entry) {
+  if (!entry.date_applied) return false;
+  if (['Rejected', 'Ghosted', 'Withdrawn', 'Offer'].includes(entry.status)) return false;
+  if (entry.followed_up) return false;
+  const applied = new Date(entry.date_applied);
+  const now = new Date();
+  const daysDiff = Math.floor((now - applied) / (1000 * 60 * 60 * 24));
+  return daysDiff > 7;
 }
 
 function toast(msg) {
