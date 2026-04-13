@@ -232,10 +232,10 @@ function toggleFollowup() {
   const btn = document.getElementById('m-followup');
   const dateEl = document.getElementById('m-followup-date');
   const isActive = btn.classList.toggle('active');
-  btn.setAttribute('aria-pressed', isActive);
+  btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
   if (isActive) {
     btn.querySelector('.followup-label').textContent = 'Followed up';
-    dateEl.textContent = formatDate(new Date().toISOString());
+    dateEl.textContent = formatDate(new Date().toISOString().split('T')[0]);
   } else {
     btn.querySelector('.followup-label').textContent = 'Not yet';
     dateEl.textContent = '';
