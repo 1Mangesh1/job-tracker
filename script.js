@@ -299,6 +299,35 @@ async function deleteEntry() {
   toast('Deleted');
 }
 
+// ─── CSV Export ───
+function exportCSV() {
+  if (!entries.length) { toast('No data to export'); return; }
+
+  const headers = ['id','date_applied','company','role','job_url','platform','status','ctc_range','notes','last_updated','followed_up','followed_up_date'];
+  const csvRows = [headers.join(',')];
+
+  entries.forEach(e => {
+    const row = headers.map(h => {
+      let val = (e[h] ?? '').toString();
+      // Escape quotes and wrap in quotes if contains comma/quote/newline
+      if (val.includes(',') || val.includes('"') || val.includes('\n')) {
+        val = '"' + val.replace(/"/g, '""') + '"';
+      }
+      return val;
+    });
+    csvRows.push(row.join(','));
+  });
+
+  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'job_tracker_' + new Date().toISOString().split('T')[0] + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV exported');
+}
+
 // ─── Helpers ───
 function clearForm() {
   ['f-company','f-role','f-url','f-ctc','f-notes'].forEach(id =>
